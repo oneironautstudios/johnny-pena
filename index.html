@@ -244,7 +244,8 @@ function toggleBooth(){
 }
 $("exit-booth").onclick=toggleBooth;
 $("contact-form").addEventListener("submit",e=>{e.preventDefault();const subject=encodeURIComponent($("contact-subject").value.trim());const body=encodeURIComponent($("contact-body").value.trim());window.location.href="mailto:johnnypena192@gmail.com?subject="+subject+"&body="+body});
-const pong={bx:60,by:30,vx:1.8,vy:1.1,l:20,r:30,sl:0,sr:0};
+const pong={bx:60,by:30,vx:1.8,vy:1.1,l:20,r:30,sl:0,sr:0,hitCooldown:0};
+let chairBounce=0;
 
 function setPanel(id,on){$(id).classList.toggle('on',on)}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>setPanel(b.dataset.close,false));
@@ -276,7 +277,7 @@ addEventListener('keyup',e=>{
 function burst(){for(let i=0;i<22;i++)parts.push({x:P.x,y:P.y-14,vx:(Math.random()-.5)*4,vy:-Math.random()*3.5,t:30,c:['#fff','#ffd23f','#ff4fa3','#35e0ff'][i%4]})}
 function rs(){pong.bx=60;pong.by=20+Math.random()*40;pong.vx=(Math.random()<.5?-1:1)*1.8;pong.vy=(Math.random()<.5?-1:1)*1.1}
 function pongStep(){
-  const p=pong;p.bx+=p.vx;p.by+=p.vy;
+  const p=pong;p.bx+=p.vx;p.by+=p.vy;if(p.hitCooldown>0)p.hitCooldown--;
   if(p.by<0||p.by>72)p.vy*=-1;
   const tl=Math.max(0,Math.min(60,p.by-8));
   p.l+=Math.sign(tl-p.l)*Math.min(Math.abs(tl-p.l),1.2);
@@ -324,11 +325,25 @@ function update(){
   P.anim+=Math.abs(P.vx)*.07;
   if(jumpQ&&P.ground){sound('jump');P.vy=-6.6;P.ground=false}
   jumpQ=false;
+  const prevY=P.y;
   P.vy+=.36;P.y+=P.vy;
+  // Landing on the chair seat launches the film character back upward.
+  const seat=G-32;
+  if(P.form==='film'&&P.vy>0&&prevY<=seat&&P.y>=seat&&P.x+10>FSX+212&&P.x-10<FSX+238){P.y=seat;P.vy=-8.2;P.ground=false;chairBounce=12;sound('jump')}
+  if(chairBounce>0)chairBounce--;
   if(P.y>=G){P.y=G;P.vy=0;P.ground=true}
   const z=(P.x>GDX+20&&P.x<GDX+GDW-20)?'gd':(P.x>FSX+20&&P.x<FSX+FSW-20)?'ac':null;
   if(z!==zone){if(!audioCtx)unlockAudio();if(z)sound('magic');else if(zone)sound('exit');zone=z;P.form=z==='gd'?'pad':z==='ac'?'film':'man';burst();setPanel('gd',z==='gd');setPanel('ac',z==='ac')}
-  if(zone==='gd')pongStep();
+  if(zone==='gd'){
+    pongStep();
+    const bx=GDX+60+pong.bx,by=G-132+pong.by;
+    // The controller sprite can strike the ball only while airborne.
+    if(!P.ground&&pong.hitCooldown===0&&P.x+16>=bx&&P.x-16<=bx+4&&P.y>=by&&P.y-24<=by+4){
+      const dx=bx+2-P.x,dy=by+2-(P.y-12);
+      pong.vx=Math.max(-3.2,Math.min(3.2,dx*.18+P.vx*.65))||1.8;
+      pong.vy=dy<0?-2.8:2.8;pong.hitCooldown=18;sound('tap');
+    }
+  }
   updateOpening();
   cam+=(Math.max(0,Math.min(WORLD-W,P.x-150))-cam)*.1;
   parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.t--});
@@ -387,12 +402,12 @@ function drawFS(cx,act){
   const c0=x+120;
   for(let i=0;i<46;i++){R(c0-i*.45,G-46+i,2,1,'#555');R(c0+i*.45,G-46+i,2,1,'#555')}
   R(c0,G-46,2,46,'#555');
-  R(c0-18,G-72,36,26,'#2a2a3a');R(c0-18,G-72,36,3,'#4a4a60');R(c0+18,G-64,10,12,K);
+  R(c0-18,G-72,36,26,'#2a2a3a');R(c0-18,G-72,36,3,'#4a4a60');R(c0+18,G-65,15,14,'#0c0b14');R(c0+29,G-63,4,10,'#242431');
   R(c0-14,G-68,4,4,act&&(n>>5)&1?'#ff3030':'#6a2020');
   [-8,8].forEach(o=>{disc(c0+o,G-82,8,'#3a3a4e');disc(c0+o,G-82,2,'#aaa');
     ctx.save();ctx.translate(Math.round(c0+o),G-82);ctx.rotate(n*.08*(act?1:0));ctx.fillStyle='#aaa';ctx.fillRect(-1,-7,2,14);ctx.fillRect(-7,-1,14,2);ctx.restore()});
   // director's chair
-  R(x+212,G-54,26,16,'#c0392b');R(x+212,G-32,26,4,'#c0392b');R(x+214,G-28,3,28,'#6b4226');R(x+233,G-28,3,28,'#6b4226');R(x+214,G-12,22,2,'#6b4226');
+  R(x+212,G-54+(chairBounce?3:0),26,16,'#c0392b');R(x+212,G-32+(chairBounce?3:0),26,4,'#c0392b');R(x+214,G-28,3,28,'#6b4226');R(x+233,G-28,3,28,'#6b4226');R(x+214,G-12,22,2,'#6b4226');
   // clapperboard
   const cl=x+56;
   R(cl+12,G-6,2,6,'#555');R(cl,G-26,28,20,K);R(cl+3,G-20,22,1,'#fff');R(cl+3,G-15,22,1,'#fff');R(cl+3,G-10,14,1,'#fff');
