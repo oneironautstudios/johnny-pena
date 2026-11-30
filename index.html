@@ -262,6 +262,7 @@ cv.addEventListener('mousedown',e=>{if(e.button===0){if(Math.abs(P.x-BOOTH)<55){
 cv.addEventListener('touchstart',e=>{if(Math.abs(P.x-BOOTH)<55)toggleBooth();else{setMouse(e.touches[0].clientX);jump()}},{passive:true});
 cv.addEventListener('touchmove',e=>setMouse(e.touches[0].clientX),{passive:true});
 addEventListener('keydown',e=>{
+  if(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
   if((e.key==='e'||e.key==='E')&&!e.repeat)toggleBooth();
   if(e.key==='ArrowLeft'||e.key==='a')keys.l=true;
   if(e.key==='ArrowRight'||e.key==='d')keys.r=true;
